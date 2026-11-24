@@ -1,0 +1,50 @@
+name: pmomo CI & Self-Audit
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  verify:
+    name: Lint, Tests & Self-Audit (${{ matrix.python-version }})
+    runs-on: linux-lan
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.14"]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install pmomo with dev dependencies
+        run: pip install -e ".[dev]"
+
+      - name: Static lint check with Ruff
+        run: ruff check src/ tests/
+
+      - name: Run unit test suite with coverage gate (>= 75%)
+        run: pytest tests/ -v --cov=pmomo --cov-fail-under=75
+
+      - name: Dogfooding EGM Spec Gatekeeper
+        run: pmomo review docs/SPEC.md
+
+      - name: Dogfooding Security & Self-Audit Gatekeeper
+        run: pmomo qa src/ --mode security --self
+
+  deploy:
+    name: Deploy to Local Server
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: linux-lan
+    steps:
+      - name: Update installation over SSH
+        run: |
+          ssh "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
+            "cd /opt/pmomo && git pull origin main && pip install -e . && pmomo doctor"

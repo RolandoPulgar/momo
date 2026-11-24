@@ -1,0 +1,22 @@
+# Configuración de ejemplo para pmomo 2.0
+# Copia este archivo a pmomo.toml o usa variables de entorno PMOMO_*
+
+[services]
+gitea_url = "http://localhost:3001"
+gitea_token = ""
+stirling_pdf_url = "http://localhost:8088"
+stirling_pdf_key = ""
+segundo_cerebro_url = "http://localhost:8765/mcp"
+segundo_cerebro_token = ""
+ollama_url = "http://localhost:11434"
+
+[paths]
+graphify_bin = "graphify"
+inkscape_bin = "inkscape"
+
+[orchestration]
+max_goldfish_rounds = 3
+max_task_fix_rounds = 3
+max_parallel_workers = 4
+enable_rea = true
+enable_e2e = true
