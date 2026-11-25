@@ -129,6 +129,14 @@ Este proyecto opera bajo la arquitectura agéntica **pmomo 2.0** con **Dynamic S
   y **Workers secuenciales frescos** cuando existen dependencias.
 - **Contrato No-Subagents para Workers**: cada Worker implementa su tarea con TDD y entrega su
   reporte; un **Subagente Revisor** independiente valida `SPEC.md` + `diff` antes de integrar.
+
+## 4. Criterio Pragmático (Anti-Código Inflado)
+
+- **YAGNI estricto:** implementa solo lo que exige `docs/SPEC.md`, sin flags ni features especulativas.
+- **Cero abstracciones prematuras:** no crees fábricas, interfaces o wrappers para un solo uso.
+- **Cero código muerto o relleno:** elimina imports sin usar, código comentado y bloques duplicados.
+- **Comentarios solo del porqué:** no expliques qué hace una línea evidente; documenta únicamente invariantes o decisiones no obvias.
+- **Cambios quirúrgicos:** funciones cortas, retorno temprano y reutilización de los helpers existentes del proyecto.
 """
 
 

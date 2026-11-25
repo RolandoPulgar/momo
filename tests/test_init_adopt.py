@@ -96,6 +96,8 @@ def test_smart_init_new_project_with_dynamic_skill_discovery(tmp_project: Path) 
     assert "Gatekeeper" in rules_text
     assert "/momo-vivo" in rules_text
     assert "/momo-solo" in rules_text
+    assert "YAGNI estricto" in rules_text
+    assert "Cero abstracciones prematuras" in rules_text
     assert not (tmp_project / ".agents" / "skills").exists()
 
     expected_created = {
