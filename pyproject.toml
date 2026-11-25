@@ -27,6 +27,7 @@ dev = [
 ]
 
 [project.scripts]
+momo = "pmomo.cli:main"
 pmomo = "pmomo.cli:main"
 
 [tool.setuptools.packages.find]

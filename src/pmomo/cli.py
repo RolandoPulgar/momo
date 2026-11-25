@@ -11,25 +11,25 @@ from pmomo import __version__, config, dag, doctor, egm, pdf_client, qa, state
 
 QaMode = Literal["lite", "security", "preflight", "full"]
 
-MOMO_BANNER = f"""pmomo {__version__} — Arquitectura Agéntica Multi-Agente (momo 2.0)
+MOMO_BANNER = f"""momo 2.0 (pmomo {__version__}) — Arquitectura Agéntica Multi-Agente
 ========================================================================
 Flujo Principal (4 Comandos Maestros):
-  pmomo init [path]         Inicializa desde cero o adopta código existente (/momo-init)
-  pmomo vivo [path]         Modo presencial paso a paso con Hard Gates (/momo-vivo)
-  pmomo solo [path]         Modo autónomo desatendido con olas DAG (/momo-solo)
-  pmomo qa   [path]         Certificación seguridad + Ley 21.719 + Preflight (/momo-qa)
+  momo init [path]          Inicializa desde cero o adopta código existente (/momo-init)
+  momo vivo [path]          Modo presencial paso a paso con Hard Gates (/momo-vivo)
+  momo solo [path]          Modo autónomo desatendido con olas DAG (/momo-solo)
+  momo qa   [path]          Certificación seguridad + Ley 21.719 + Preflight (/momo-qa)
 
 Herramientas de Soporte y Diagnóstico:
-  pmomo spec [name]         Genera plantilla docs/SPEC.md (Protocolo EGM)
-  pmomo review [spec_file]   Ejecuta linter Pez Dorado sobre SPEC.md (--seal)
-  pmomo dag <plan_file>     Planifica olas paralelas sin colisión de archivos
-  pmomo gate <gate_id>      Marca un Hard Gate (G0..G5) y avanza etapa en el estado
-  pmomo task <id> <status>  Actualiza estado/worker/commit de una tarea del plan
-  pmomo status [path]       Muestra estado unificado (vivo/solo, etapa, gates, tareas)
-  pmomo doctor [path]       Diagnostica binarios, librerías PDF y servicios HTTP
-  pmomo map [path]          Mapea arquitectura y módulos del repositorio
-  pmomo graph [path]        Construye grafo de conocimiento del proyecto
-  pmomo pdf <file>          Compila Markdown/HTML a PDF vía Stirling-PDF
+  momo spec [name]          Genera plantilla docs/SPEC.md (Protocolo EGM)
+  momo review [spec_file]   Ejecuta linter Pez Dorado sobre SPEC.md (--seal)
+  momo dag <plan_file>      Planifica olas paralelas sin colisión de archivos
+  momo gate <gate_id>       Marca un Hard Gate (G0..G5) y avanza etapa en el estado
+  momo task <id> <status>   Actualiza estado/worker/commit de una tarea del plan
+  momo status [path]        Muestra estado unificado (vivo/solo, etapa, gates, tareas)
+  momo doctor [path]        Diagnostica binarios, librerías PDF y servicios HTTP
+  momo map [path]           Mapea arquitectura y módulos del repositorio
+  momo graph [path]         Construye grafo de conocimiento del proyecto
+  momo pdf <file>           Compila Markdown/HTML a PDF vía Stirling-PDF
 
 Aliases de Retrocompatibilidad:
   adopt -> init --mode adopt | orchestrator -> vivo | audit / preflight -> qa
@@ -435,7 +435,7 @@ def _cmd_pdf(args: argparse.Namespace) -> int:
 def _build_parser() -> argparse.ArgumentParser:
     """Construye el parser declarativo de argumentos para `pmomo 2.0`."""
     parser = argparse.ArgumentParser(
-        prog="pmomo",
+        prog="momo",
         description=MOMO_BANNER,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
