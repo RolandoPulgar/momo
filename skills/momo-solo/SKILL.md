@@ -15,7 +15,7 @@ Activa este skill cuando el usuario invoque `/momo-solo` (`pmomo solo`), `/goal 
 2. **Cero Bloqueos por Preguntas Triviales (Política YAGNI):**
    - No te detengas a formular preguntas abiertas sobre detalles secundarios.
    - Aplica criterio **YAGNI** (*You Aren't Gonna Need It*), defaults seguros (`localhost`, variables de entorno) y mínimo privilegio.
-   - Registra **obligatoriamente** cada decisión autónoma con timestamp UTC, contexto y alternativa descartada en `docs/DECISIONS_LOG.md` y en la lista `decisions` de `.agents/pmomo_state.json`.
+   - Registra **obligatoriamente** cada decisión autónoma con timestamp UTC, contexto y alternativa descartada en `docs/DECISIONS_LOG.md` y como cadena de texto (`list[str]`, ej. `"[2026-11-25T00:00:00Z] Contexto: Decisión (YAGNI)"`) en `decisions` de `.agents/pmomo_state.json`.
 3. **Aislamiento de Seguridad en Worktree / Rama Dedicada:**
    - Nunca hagas push forzado ni fusiones destructivas sobre `main` sin supervisión; trabaja en un worktree o rama dedicada dejando todo listo y verificado en verde para revisión humana al volver.
 4. **Circuit Breakers Estrictos (Tope de 3 Intentos):**
@@ -43,10 +43,10 @@ Activa este skill cuando el usuario invoque `/momo-solo` (`pmomo solo`), `/goal 
 
 ### 5. `E3 Escuadrón TDD Híbrido + Revisor por Tarea` → `Gate G3`
 Procesa cada ola del DAG de forma determinista:
-- **Olas sin archivos comunes:** despacha Workers concurrentes en paralelo usando `invoke_subagent` con `Workspace: "share"` (hasta `max_parallel_workers`).
+- **Olas sin archivos comunes:** despacha Workers concurrentes en paralelo usando `invoke_subagent` con `Workspace: "share"` (hasta `max_parallel_workers`). Si `share` falla por VCS no soportado, haz fallback a **`Workspace: "inherit"`** (seguro porque `pmomo dag` garantizó archivos disjuntos).
 - **Olas con archivos compartidos o dependencias secuenciales:** despacha **1 Worker fresco por tarea** secuencialmente.
-- **Reglas de cada Worker:** contrato `no-subagents`, propiedad exclusiva de archivos de su brief, ciclo TDD (`Red -> Green -> Refactor`) y entrega de `.agents/reports/task-<id>-report.md`.
-- **Revisión obligatoria por tarea:** por cada Worker finalizado, invoca un **Subagente Revisor de Tarea** con `SPEC.md`, el brief y el diff real (`BASE..HEAD`). Solo cuando el Revisor aprueba y `pytest` pasa en verde en la rama de integración se marca la tarea `done` (con tope de 3 intentos de corrección). Completadas todas las olas, marca `G3`.
+- **Reglas de cada Worker:** contrato `no-subagents`, propiedad exclusiva de archivos de su brief, ciclo TDD (`Red -> Green -> Refactor`) y entrega de `.agents/reports/task-<id>-report.md` (no commitear `.agents/reports/`, ya está en `.gitignore`).
+- **Revisión obligatoria por tarea:** por cada Worker finalizado, invoca un **Subagente Revisor de Tarea** con `SPEC.md`, el brief y el diff real (`BASE..HEAD`). Solo cuando el Revisor aprueba y `pytest` pasa en verde en la rama de integración marca la tarea con `pmomo task <id> done --commit <sha>` (y usa `pmomo gate <G0..G5>` para avanzar gates y regenerar `docs/PROJECT_STATUS.md`). Completadas todas las olas, marca `G3`.
 
 ### 6. `E4 Certificación /momo-qa` → `Gate G4`
 - Ejecuta la suite completa de tests (`pytest --cov`) y la certificación unificada `pmomo qa . --mode full`.

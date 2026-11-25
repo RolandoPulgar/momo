@@ -343,3 +343,66 @@ def test_cli_doctor_map_graph_pdf_and_module_entrypoint(
     )
     assert proc.returncode == 0
     assert "momo" in proc.stdout.lower()
+
+
+def test_cli_dag_docs_plans_writes_briefs_at_project_root_and_solo_resolves_plan(
+    tmp_project: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """`pmomo dag docs/plans/plan.md --write-briefs` escribe en la raíz del proyecto."""
+    plans_dir = tmp_project / "docs" / "plans"
+    plans_dir.mkdir(parents=True, exist_ok=True)
+    plan_file = plans_dir / "plan.md"
+    plan_file.write_text(SAMPLE_PLAN_MARKDOWN, encoding="utf-8")
+
+    rc_dag = main(["dag", str(plan_file), "--write-briefs"])
+    _ = capsys.readouterr()
+    assert rc_dag == 0
+    assert (tmp_project / ".agents" / "briefs" / "task-T1.md").is_file()
+    assert not (plans_dir / ".agents").exists()
+
+    # `pmomo solo` sin --plan detecta docs/plans/plan.md automáticamente
+    rc_solo = main(["solo", str(tmp_project)])
+    out_solo = capsys.readouterr().out
+    assert rc_solo == 0
+    assert "Olas DAG    : 2 ola(s)" in out_solo
+
+
+def test_cli_gate_and_task_update_state_and_status_md(
+    tmp_project: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """`pmomo gate` y `pmomo task` actualizan pmomo_state.json y PROJECT_STATUS.md."""
+    plans_dir = tmp_project / "docs" / "plans"
+    plans_dir.mkdir(parents=True, exist_ok=True)
+    (plans_dir / "plan.md").write_text(SAMPLE_PLAN_MARKDOWN, encoding="utf-8")
+
+    assert main(["solo", str(tmp_project)]) == 0
+    assert main(["gate", "G0", "--path", str(tmp_project)]) == 0
+    assert (
+        main(
+            [
+                "task",
+                "T1",
+                "done",
+                "--worker",
+                "coder-1",
+                "--commit",
+                "abc1234",
+                "--path",
+                str(tmp_project),
+            ]
+        )
+        == 0
+    )
+    _ = capsys.readouterr()
+
+    st = json.loads((tmp_project / ".agents" / "pmomo_state.json").read_text(encoding="utf-8"))
+    assert "G0" in st["gates_passed"]
+    assert st["current_stage"] == 1
+    t1 = next(t for t in st["tasks"] if t["id"] == "T1")
+    assert t1["status"] == "done"
+    assert t1["worker"] == "coder-1"
+    assert t1["commit"] == "abc1234"
+    status_md = (tmp_project / "docs" / "PROJECT_STATUS.md").read_text(encoding="utf-8")
+    assert "abc1234" in status_md

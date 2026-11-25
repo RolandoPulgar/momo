@@ -23,6 +23,8 @@ Herramientas de Soporte y Diagnóstico:
   pmomo spec [name]         Genera plantilla docs/SPEC.md (Protocolo EGM)
   pmomo review [spec_file]   Ejecuta linter Pez Dorado sobre SPEC.md (--seal)
   pmomo dag <plan_file>     Planifica olas paralelas sin colisión de archivos
+  pmomo gate <gate_id>      Marca un Hard Gate (G0..G5) y avanza etapa en el estado
+  pmomo task <id> <status>  Actualiza estado/worker/commit de una tarea del plan
   pmomo status [path]       Muestra estado unificado (vivo/solo, etapa, gates, tareas)
   pmomo doctor [path]       Diagnostica binarios, librerías PDF y servicios HTTP
   pmomo map [path]          Mapea arquitectura y módulos del repositorio
@@ -94,7 +96,7 @@ def _sync_plan_tasks_into_state(
 
 
 def _resolve_plan_path(root: Path, explicit_plan: str | None) -> Path | None:
-    """Resuelve ruta explícita `--plan` o fallback `docs/PLAN_MVP.md`."""
+    """Resuelve ruta explícita `--plan` o fallback `docs/plans/plan.md` / `docs/PLAN_MVP.md`."""
     if explicit_plan:
         direct = Path(explicit_plan)
         if direct.is_file():
@@ -103,8 +105,25 @@ def _resolve_plan_path(root: Path, explicit_plan: str | None) -> Path | None:
         if candidate.is_file():
             return candidate
         return direct
-    default_plan = root / "docs" / "PLAN_MVP.md"
-    return default_plan if default_plan.is_file() else None
+    for rel_candidate in (Path("docs") / "plans" / "plan.md", Path("docs") / "PLAN_MVP.md"):
+        candidate = root / rel_candidate
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _infer_project_dir_from_plan(plan_path: Path) -> Path:
+    """Infiere la raíz del proyecto a partir de la ubicación de `plan_path`."""
+    resolved = plan_path.resolve()
+    parent = resolved.parent
+    if parent.name.lower() == "plans" and parent.parent.name.lower() == "docs":
+        return parent.parent.parent
+    if parent.name.lower() == "docs":
+        return parent.parent
+    for ancestor in resolved.parents:
+        if (ancestor / ".agents").is_dir() or (ancestor / ".git").exists():
+            return ancestor
+    return parent
 
 
 def _cmd_init(args: argparse.Namespace) -> int:
@@ -225,7 +244,7 @@ def _cmd_solo(args: argparse.Namespace) -> int:
         for line in _format_waves_lines(waves):
             print(line)
     else:
-        print("Olas DAG    : Sin plan cargado (usa --plan o crea docs/PLAN_MVP.md)")
+        print("Olas DAG    : Sin plan cargado (usa --plan o crea docs/plans/plan.md)")
     print("Listo para lanzar en sesión desatendida: /goal /momo-solo")
     return 0
 
@@ -299,10 +318,8 @@ def _cmd_dag(args: argparse.Namespace) -> int:
 
     if args.project is not None:
         project_dir = Path(args.project)
-    elif plan_path.parent.name.lower() == "docs":
-        project_dir = plan_path.parent.parent
     else:
-        project_dir = plan_path.parent
+        project_dir = _infer_project_dir_from_plan(plan_path)
 
     max_workers = (
         args.max_workers
@@ -347,6 +364,38 @@ def _cmd_status(args: argparse.Namespace) -> int:
     if summary["last_span"]:
         span = summary["last_span"]
         print(f"[momo-status] Último evento: {span['stage']} -> {span['status']}")
+    return 0
+
+
+def _cmd_gate(args: argparse.Namespace) -> int:
+    """Marca un Hard Gate como aprobado en `.agents/pmomo_state.json`."""
+    gate_id = str(args.gate_id).upper()
+    next_stage = args.stage
+    if next_stage is None and gate_id in {"G0", "G1", "G2", "G3", "G4"}:
+        next_stage = int(gate_id[1:]) + 1
+    try:
+        st = state.mark_gate_passed(args.path, gate_id, next_stage=next_stage)
+    except ValueError as exc:
+        print(f"[momo-gate] Error: {exc}")
+        return 1
+    print(f"[momo-gate] Gate {gate_id} aprobado | Etapa actual: E{st.current_stage}")
+    return 0
+
+
+def _cmd_task(args: argparse.Namespace) -> int:
+    """Actualiza estado, worker y commit de una tarea en `.agents/pmomo_state.json`."""
+    try:
+        state.update_task_status(
+            args.path,
+            args.task_id,
+            args.status,
+            worker=args.worker,
+            commit=args.commit,
+        )
+    except ValueError as exc:
+        print(f"[momo-task] Error: {exc}")
+        return 1
+    print(f"[momo-task] {args.task_id} -> {args.status}")
     return 0
 
 
@@ -480,10 +529,28 @@ def _build_parser() -> argparse.ArgumentParser:
     p_dag.add_argument("--write-briefs", action="store_true", help="Generar briefs por tarea")
     p_dag.set_defaults(handler=_cmd_dag)
 
-    # 8. status
+    # 8. status, gate, task
     p_status = sub.add_parser("status", help="Muestra estado activo del proyecto")
     p_status.add_argument("path", nargs="?", default=".", help="Directorio del proyecto")
     p_status.set_defaults(handler=_cmd_status)
+
+    p_gate = sub.add_parser("gate", help="Marca un Hard Gate como aprobado en pmomo_state.json")
+    p_gate.add_argument("gate_id", help="Identificador del Gate (ej. G0..G5)")
+    p_gate.add_argument("--stage", type=int, default=None, help="Etapa siguiente (0..5)")
+    p_gate.add_argument("--path", default=".", help="Directorio del proyecto")
+    p_gate.set_defaults(handler=_cmd_gate)
+
+    p_task = sub.add_parser("task", help="Actualiza una tarea en pmomo_state.json")
+    p_task.add_argument("task_id", help="ID de la tarea (ej. T1)")
+    p_task.add_argument(
+        "status",
+        choices=["pending", "in_progress", "done", "failed"],
+        help="Nuevo estado",
+    )
+    p_task.add_argument("--worker", default=None, help="Nombre del worker asignado")
+    p_task.add_argument("--commit", default=None, help="Hash del commit asociado")
+    p_task.add_argument("--path", default=".", help="Directorio del proyecto")
+    p_task.set_defaults(handler=_cmd_task)
 
     # 9. doctor
     p_doc = sub.add_parser("doctor", help="Ejecuta diagnóstico de entorno y servicios")

@@ -40,14 +40,14 @@ Activa este skill cuando el usuario invoque `/momo-vivo` (`pmomo vivo`) y esté 
 ### Etapa 3 (`E3`): Escuadrón Híbrido TDD + Revisor por Tarea → **Hard Gate `G3`**
 Por cada ola planificada en el DAG:
 1. **Despacho Híbrido de Workers:**
-   - **Ola Paralela (`>= 2` tareas sin archivos comunes):** lanza los Workers en paralelo en el mismo turno con `invoke_subagent` usando `Workspace: "share"` (hasta `max_parallel_workers`).
+   - **Ola Paralela (`>= 2` tareas sin archivos comunes):** lanza los Workers en paralelo en el mismo turno con `invoke_subagent` usando `Workspace: "share"` (hasta `max_parallel_workers`). Si el repositorio local no soporta `share` (error de VCS desconocido), usa **`Workspace: "inherit"`** (seguro cuando `pmomo dag` verificó archivos disjuntos).
    - **Ola Secuencial (archivos compartidos o dependencias):** lanza **1 Worker con contexto fresco por tarea**, esperando su cierre antes del siguiente.
-   - Cada Worker recibe únicamente la ruta de su brief `.agents/briefs/task-<id>.md`, opera bajo contrato **`no-subagents`**, aplica **TDD estricto (`Red -> Green -> Refactor`)** y entrega `.agents/reports/task-<id>-report.md`.
+   - Cada Worker recibe únicamente la ruta de su brief `.agents/briefs/task-<id>.md`, opera bajo contrato **`no-subagents`**, aplica **TDD estricto (`Red -> Green -> Refactor`)** y entrega `.agents/reports/task-<id>-report.md` (nota: `.agents/reports/` está en `.gitignore`, no lo incluyas en commits).
 2. **Subagente Revisor por Tarea (`Task Reviewer`):**
    - Al terminar cada Worker, invoca un subagente revisor limpio que coteja `docs/SPEC.md` + brief + diff (`BASE..HEAD`) + evidencia de tests.
    - Si rechaza la entrega, reenvía correcciones concretas al Worker (máximo `max_task_fix_rounds = 3`).
 3. **Integración de Ola y Reporte Presencial:**
-   - Fusiona los cambios aprobados de la ola, ejecuta `pytest` rápido de verificación, actualiza cada tarea a `done` en `.agents/pmomo_state.json` (`docs/PROJECT_STATUS.md`) e informa el avance al usuario entre olas. Al completar todas las olas en verde, aprueba `G3`.
+   - Fusiona los cambios aprobados de la ola, ejecuta `pytest` rápido de verificación, actualiza cada tarea con `pmomo task <id> done --commit <sha>` (y los gates con `pmomo gate <G0..G5>`) para mantener sincronizado `.agents/pmomo_state.json` y `docs/PROJECT_STATUS.md`, e informa el avance al usuario entre olas. Al completar todas las olas en verde, aprueba `G3`.
 
 ### Etapa 4 (`E4`): Certificación Unificada `/momo-qa` → **Hard Gate `G4`**
 1. Despacha al **Subagente Certificador** (o ejecuta `/momo-qa` en modo `full`: `pmomo qa . --mode full`) sobre el árbol integrado junto con la suite completa de tests y cobertura.
