@@ -99,36 +99,46 @@ _MANIFEST_FILENAMES: frozenset[str] = frozenset(
     }
 )
 
-PMOMO_RULES_TEMPLATE = """# Reglas Operativas del Proyecto (`pmomo 2.0`)
+PMOMO_RULES_TEMPLATE = """# Reglas Operativas del Proyecto (`pmomo 2.1`)
 
-Este proyecto opera bajo la arquitectura agéntica **pmomo 2.0** con **Dynamic Skill Discovery**
+Este proyecto opera bajo la arquitectura agéntica **pmomo 2.1** con **Dynamic Skill Discovery**
 (las skills globales se invocan bajo demanda desde el catálogo central sin duplicar carpetas).
 
 ## 1. Los 3 Pilares Operativos
 
-1. **Elefante (Contexto y Diseño)**:
+1. **Elefante (Contexto, Obsidian y Diseño)**:
+   - En `E0` consulta `segundo-cerebro` (`listar_proyectos` / `ver_avances`) y resume con `momo cerebro digest`
+     antes de explorar archivos. Antes de `momo gate G5`, ejecuta `momo cerebro payload --proyecto <nombre>`
+     e invoca `guardar_bitacora`.
    - Sintetiza contexto, arquitectura y redacta `docs/SPEC.md` antes de escribir código.
    - Nunca programa el proyecto completo en una sola ventana de contexto.
-2. **Pez Dorado (Revisión Cero-Contexto — Protocolo EGM)**:
-   - Audita `docs/SPEC.md` sin historial previo mediante linter estructural y subagente aislado.
-   - Exige `GOLDFISH SEAL: APPROVED` con Circuit Breaker máximo de 3 rondas.
+2. **Pez Dorado (Revisión Cero-Contexto — Protocolo EGM en 1 Ronda)**:
+   - Corre `momo review docs/SPEC.md` localmente (0 tokens) y audita `docs/SPEC.md` con **1 ronda**
+     de subagente aislado (`Model: "inherit"`). Si solo hay aclaraciones menores, corrige y sella con
+     `momo review docs/SPEC.md --seal` sin lanzar una 2ª ronda (Circuit Breaker máx 3 rondas).
 3. **Gatekeeper (Calidad, Seguridad y Certificación)**:
    - Impone TDD estricto (`Red -> Green -> Refactor`), cero secretos o IPs privadas en código,
-     cumplimiento Ley 21.719, triaje REA y certificación `/momo-qa`.
+     cumplimiento Ley 21.719, triaje REA y certificación `/momo-qa` (`momo qa`).
 
-## 2. Modos de Permanencia y Hot Handoff
+## 2. Modos de Permanencia, Comandos y Hot Handoff
 
-- **`/momo-vivo`** (Presencial paso a paso): entrevista en Etapa 0 y confirmación en Hard Gates.
-- **`/momo-solo`** (Autónomo desatendido): avanza sin bloqueos registrando decisiones en
-  `docs/DECISIONS_LOG.md` dentro de worktrees aislados.
-- Ambos modos comparten estado único en `.agents/pmomo_state.json` permitiendo cambio en caliente.
+- **`/momo-init`** (`momo init`), **`/momo-vivo`** (`momo vivo`), **`/momo-solo`** (`momo solo`), **`/momo-qa`** (`momo qa`).
+- Control de flujo y memoria: `momo status`, `momo gate <G0..G5>`, `momo task <id> done --commit <sha>`,
+  `momo cerebro digest | payload`.
+- Ambos modos (`/momo-vivo` y `/momo-solo`) comparten estado único en `.agents/pmomo_state.json`
+  permitiendo cambio en caliente (*Hot Handoff*).
 
-## 3. Despacho Multi-Agente
+## 3. Despacho Multi-Agente y Ahorro de Tokens
 
-- El Director calcula el DAG de archivos para despachar **Workers paralelos** en tareas disjuntas
-  y **Workers secuenciales frescos** cuando existen dependencias.
-- **Contrato No-Subagents para Workers**: cada Worker implementa su tarea con TDD y entrega su
-  reporte; un **Subagente Revisor** independiente valida `SPEC.md` + `diff` antes de integrar.
+- El Director calcula el DAG de archivos (`momo dag`) para despachar **Workers paralelos** en tareas
+  disjuntas y **Workers secuenciales frescos** cuando existen dependencias.
+- **Ahorro de Tokens (`Model: "flash"` + 1 Revisor por Ola)**:
+  - Usa **`Model: "flash"`** por defecto para Workers TDD acotados (1–2 archivos) y para el Revisor de Ola;
+    reserva `Model: "inherit"` para el Director, el Pez Dorado (`E1`), tareas multi-módulo complejas o
+    reintentos tras fallo de un Worker `flash`.
+  - **Contrato No-Subagents para Workers**: cada Worker implementa su tarea con TDD y entrega su reporte.
+    Tras cada Worker el Director corre `pytest` local (0 tokens); al terminar la ola completa lanza
+    **1 único Revisor por Ola** (`Model: "flash"`) sobre `SPEC.md` y el `git diff` consolidado (`BASE_OLA..HEAD`).
 
 ## 4. Criterio Pragmático (Anti-Código Inflado)
 

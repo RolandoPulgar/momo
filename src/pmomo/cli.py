@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 import sys
 from typing import Any, Literal
 
-from pmomo import __version__, config, dag, doctor, egm, pdf_client, qa, state
+from pmomo import __version__, cerebro, config, dag, doctor, egm, pdf_client, qa, state
 
 QaMode = Literal["lite", "security", "preflight", "full"]
 
@@ -30,6 +31,7 @@ Herramientas de Soporte y Diagnóstico:
   momo map [path]           Mapea arquitectura y módulos del repositorio
   momo graph [path]         Construye grafo de conocimiento del proyecto
   momo pdf <file>           Compila Markdown/HTML a PDF vía Stirling-PDF
+  momo cerebro <accion>     Filtra notas Obsidian (digest) o arma bitácora (payload)
 
 Aliases de Retrocompatibilidad:
   adopt -> init --mode adopt | orchestrator -> vivo | audit / preflight -> qa
@@ -432,6 +434,36 @@ def _cmd_pdf(args: argparse.Namespace) -> int:
     return 1
 
 
+def _cmd_cerebro(args: argparse.Namespace) -> int:
+    """Filtra notas Obsidian (`digest`) o construye payload de bitácora (`payload`)."""
+    if args.action == "digest":
+        if args.input is not None:
+            input_path = Path(args.input)
+            if not input_path.is_file():
+                print(f"[momo-cerebro] Error: no existe el archivo '{input_path}'")
+                return 1
+            raw_text = input_path.read_text(encoding="utf-8")
+        else:
+            raw_text = sys.stdin.read()
+        digest = cerebro.parse_obsidian_digest(raw_text)
+        print(cerebro.format_digest_compact(digest))
+        return 0
+
+    payload = cerebro.build_bitacora_payload(
+        project_dir=args.path,
+        proyecto=args.proyecto,
+        tema=args.tema,
+        estado=args.estado,
+        save_file=True,
+    )
+    out_file = Path(args.path) / ".agents" / "last_bitacora_payload.json"
+    print(f"[momo-cerebro] Payload generado para proyecto: {payload['proyecto']}")
+    print(f"[momo-cerebro] Archivo: {out_file}")
+    if args.json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+    return 0
+
+
 def _build_parser() -> argparse.ArgumentParser:
     """Construye el parser declarativo de argumentos para `pmomo 2.0`."""
     parser = argparse.ArgumentParser(
@@ -570,6 +602,50 @@ def _build_parser() -> argparse.ArgumentParser:
     p_pdf.add_argument("file", help="Archivo de entrada (.md / .html)")
     p_pdf.add_argument("-o", "--output", default=None, help="Ruta de salida del PDF")
     p_pdf.set_defaults(handler=_cmd_pdf)
+
+    # 11. cerebro
+    p_cer = sub.add_parser(
+        "cerebro",
+        help="Filtra notas Obsidian (digest) o arma payload de bitácora (payload)",
+    )
+    p_cer.add_argument(
+        "action",
+        choices=["digest", "payload"],
+        help="Acción a ejecutar (digest o payload)",
+    )
+    p_cer.add_argument(
+        "-i",
+        "--input",
+        default=None,
+        help="Archivo Markdown de entrada para digest",
+    )
+    p_cer.add_argument(
+        "--path",
+        default=".",
+        help="Directorio del proyecto para payload",
+    )
+    p_cer.add_argument(
+        "--proyecto",
+        default="ninguno",
+        help="Nombre del proyecto en Obsidian",
+    )
+    p_cer.add_argument(
+        "--tema",
+        default=None,
+        help="Título opcional de una línea",
+    )
+    p_cer.add_argument(
+        "--estado",
+        choices=["en-curso", "bloqueado", "terminado"],
+        default="terminado",
+        help="Estado de la bitácora",
+    )
+    p_cer.add_argument(
+        "--json",
+        action="store_true",
+        help="Imprimir payload completo en formato JSON",
+    )
+    p_cer.set_defaults(handler=_cmd_cerebro)
 
     return parser
 

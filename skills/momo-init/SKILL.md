@@ -5,15 +5,17 @@ description: Inicializador inteligente /momo-init (pmomo init) — auto-detecta 
 
 # `/momo-init` — Inicialización Inteligente y Adopción AST
 
-Activa este skill cuando el usuario invoque `/momo-init` o necesite poner un directorio nuevo o existente bajo gobierno de **`pmomo 2.0`**. Reemplaza y unifica los flujos antiguos de creación desde cero y adopción de proyectos legados.
+Activa este skill cuando el usuario invoque `/momo-init` o necesite poner un directorio nuevo o existente bajo gobierno de **`pmomo 2.1`**. Reemplaza y unifica los flujos antiguos de creación desde cero y adopción de proyectos legados.
 
 ---
 
 ## Procedimiento Operativo Paso a Paso
 
-### Paso 1: Diagnóstico Rápido del Entorno y Directorio
-1. Ejecuta `pmomo init` sobre el directorio raíz del proyecto (o inspecciona si ya existe `.agents/pmomo_state.json`).
-2. Verifica la disponibilidad básica de herramientas con `pmomo doctor` (confirmando que `git` esté operativo y que la configuración use defaults seguros en `localhost` o `pmomo.toml` sin IPs privadas ni secretos en texto plano).
+### Paso 1: Diagnóstico Rápido, Memoria Obsidian de Entrada y Directorio
+1. **Memoria Obsidian de Entrada (antes de explorar archivos):** consulta el MCP `segundo-cerebro` (`listar_proyectos` y `ver_avances` del proyecto correspondiente) y filtra la salida con `momo cerebro digest` (o extrae únicamente los `Pendientes - [ ]` abiertos y las últimas 3 `Decisiones` en `<= 15` líneas) para recuperar el contexto histórico pagando ~150 tokens antes de abrir archivos del repo.
+2. Ejecuta `momo init` sobre el directorio raíz del proyecto (o inspecciona si ya existe `.agents/pmomo_state.json`).
+3. Verifica la disponibilidad básica de herramientas con `momo doctor` (confirmando que `git` esté operativo y que la configuración use defaults seguros en `localhost` o `pmomo.toml` sin IPs privadas ni secretos en texto plano).
+4. **Si es un proyecto existente (*Brownfield*) y `graphify` está disponible:** usa `momo graph` / `graphify-out/` para consultar la arquitectura y relaciones de módulos evitando lecturas exploratorias masivas.
 
 ### Paso 2: Auto-Detección Dual (Greenfield vs. Brownfield)
 
@@ -35,12 +37,12 @@ Cuando se detectan archivos de código fuente existentes (`.py`, `.ts`, `.tsx`, 
 
 ### Paso 3: Higiene de Configuración y Dynamic Skill Discovery
 1. Si el proyecto requiere conectores (`Gitea`, `Stirling-PDF`, `Segundo Cerebro`, `Ollama`), ofrece crear `pmomo.toml` a partir de `pmomo.example.toml` empleando placeholders `${VAR_NAME}` y nunca credenciales literales ni rutas de usuario del sistema operativo.
-2. **No copies carpetas de skills al repositorio**; confía en el descubrimiento dinámico global de `pmomo 2.0`.
+2. **No copies carpetas de skills al repositorio**; confía en el descubrimiento dinámico global de `pmomo 2.1`.
 
 ### Paso 4: Resumen y Enrutamiento al Usuario
 Presenta un reporte breve con:
 - Modo detectado (`Greenfield` o `Adopción AST`) y artefactos creados/preservados.
-- Salida resumida de `pmomo status`.
+- Salida resumida de `momo status`.
 - Siguiente acción recomendada según su disponibilidad:
   - Si se queda frente a la pantalla: continuar con **`/momo-vivo`**.
   - Si debe salir y dejar el avance autónomo: lanzar **`/goal /momo-solo`**.

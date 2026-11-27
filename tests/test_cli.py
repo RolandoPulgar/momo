@@ -406,3 +406,50 @@ def test_cli_gate_and_task_update_state_and_status_md(
     assert t1["commit"] == "abc1234"
     status_md = (tmp_project / "docs" / "PROJECT_STATUS.md").read_text(encoding="utf-8")
     assert "abc1234" in status_md
+
+
+def test_cli_cerebro_digest_and_payload(
+    tmp_project: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """`momo cerebro digest` y `payload` filtran notas Obsidian y arman payload JSON."""
+    notes_file = tmp_project / "notas_obsidian.md"
+    notes_file.write_text(
+        "===== Nota 1 =====\n"
+        "## Pendientes\n"
+        "- [ ] Configurar backup semanal\n"
+        "## Decisiones\n"
+        "- Usar SSH sin root directo\n"
+        "## Commits y Archivos\n"
+        "- abc1234 feat: hardened sshd\n"
+        "- Archivo: docs/SPEC.md\n",
+        encoding="utf-8",
+    )
+
+    rc_digest = main(["cerebro", "digest", "--input", str(notes_file)])
+    out_digest = capsys.readouterr().out
+    assert rc_digest == 0
+    assert "[momo-cerebro] Resumen Obsidian" in out_digest
+    assert "Configurar backup semanal" in out_digest
+
+    rc_payload = main(
+        [
+            "cerebro",
+            "payload",
+            "--path",
+            str(tmp_project),
+            "--proyecto",
+            "servidores",
+            "--tema",
+            "Demo",
+            "--json",
+        ]
+    )
+    out_payload = capsys.readouterr().out
+    assert rc_payload == 0
+    assert "[momo-cerebro] Payload generado para proyecto: servidores" in out_payload
+    payload_file = tmp_project / ".agents" / "last_bitacora_payload.json"
+    assert payload_file.is_file()
+    saved = json.loads(payload_file.read_text(encoding="utf-8"))
+    assert saved["proyecto"] == "servidores"
+    assert saved["tema"] == "Demo"
