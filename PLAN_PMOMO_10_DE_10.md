@@ -3,7 +3,7 @@
 > **Objetivo:** Evolucionar `pmomo` del **7.5/10** actual a un **10/10 real** en ingeniería de software y orquestación agéntica: comandos cortos e intuitivos (`momo-*`), **dos modos según tu tiempo de permanencia** (`/momo-vivo` vs. `/momo-solo` con cambio en caliente) y un **Escuadrón Multi-Agente Híbrido** donde el agente principal dirige y despacha programadores/revisores efímeros en lugar de programar solo de principio a fin.
 
 > [!IMPORTANT]
-> Este documento consolida: (1) la auditoría directa sobre `C:\Users\rpulg\proyectopmomo\pmomo.py` (1.685 líneas) y los skills globales actuales, (2) patrones de producción de `obra/superpowers` (`subagent-driven-development`, `dispatching-parallel-agents`, `using-git-worktrees`), Anthropic, LangGraph y OpenTelemetry, y (3) la corrección de los **7 puntos ciegos técnicos** detectados en la revisión arquitectónica.
+> Este documento consolida: (1) la auditoría directa sobre el monolito original `pmomo.py` (1.685 líneas) y los skills globales, (2) patrones de producción de `obra/superpowers` (`subagent-driven-development`, `dispatching-parallel-agents`, `using-git-worktrees`), Anthropic, LangGraph y OpenTelemetry, y (3) la corrección de los **7 puntos ciegos técnicos** detectados en la revisión arquitectónica.
 
 ---
 
@@ -24,7 +24,7 @@ xychart-beta
 | **Protocolo EGM (Elefante–Pez Dorado)** | 8 | 10 | `review_spec_file()` en `pmomo.py` solo hace `in content` estático (aprueba plantillas vacías) y no tiene *circuit breaker* |
 | **Ejecución Multi-Agente** | 3 | 10 | Un solo agente carga todo el contexto de principio a fin; `orchestrate_project()` en CLI es secuencial y no despacha trabajadores |
 | **Testing de `pmomo` sobre sí mismo** | 2 | 9 | Exige TDD estricto a proyectos hijos pero `proyectopmomo/tests/` no tiene unit tests del motor |
-| **CI/CD automatizado en LAN** | 2 | 9 | Deploy manual; requiere Gitea Actions con `act_runner` local (un runner en la nube no alcanza `192.168.31.*`) |
+| **CI/CD automatizado en LAN** | 2 | 9 | Deploy manual; requiere Gitea Actions con `act_runner` local (un runner en la nube no alcanza la red local) |
 | **Configuración, Portabilidad y Secretos** | 3 | 10 | IPs fijas, rutas Windows (`graphify.exe`, `inkscape.com`), `curl.exe` (rompe en Linux), API key de Stirling-PDF en texto plano y código de negocio RJR mezclado en la raíz |
 | **Estado y Observabilidad** | 2 | 9 | Estado fragmentado en 4 archivos distintos; sin trazas estructuradas ni reanudación limpia |
 | **UX de Comandos y Skills** | 6 | 10 | Nombres largos y duplicados (`pmomo-orchestrator`, `pmomo-goal`, 3 `preflight` distintos, orden inconsistente de fases) |
