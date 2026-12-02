@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from pathlib import Path
 import re
 import subprocess
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from pmomo.config import PmomoConfig, load_config
@@ -88,8 +88,7 @@ def _iter_scannable_files(root: Path) -> list[Path]:
             elif entry.is_file():
                 collected.append(entry)
 
-        for sub in reversed(dirs_to_visit):
-            stack.append(sub)
+        stack.extend(reversed(dirs_to_visit))
     return collected
 
 
@@ -109,9 +108,7 @@ def _is_comment_line(line: str, suffix: str) -> bool:
         return True
     if suffix == ".py" and stripped.startswith("#"):
         return True
-    if suffix != ".py" and stripped.startswith(("//", "/*", "*")):
-        return True
-    return False
+    return bool(suffix != ".py" and stripped.startswith(("//", "/*", "*")))
 
 
 def _render_app_map_markdown(
@@ -229,7 +226,7 @@ def map_project(project_dir: Path | str = ".") -> dict[str, Any]:
 
     prisma_models = sorted(prisma_models_set)
     api_endpoints = sorted(endpoint_set)
-    generated_utc = datetime.now(timezone.utc).isoformat()
+    generated_utc = datetime.now(UTC).isoformat()
 
     report_path = resolved_root / "docs" / "knowledge_base" / "APP_MAP.md"
     report_path.parent.mkdir(parents=True, exist_ok=True)

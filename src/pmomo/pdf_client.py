@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+import uuid
 from pathlib import Path
 from typing import Any
 from urllib.request import Request, urlopen
-import uuid
 
 from pmomo.config import PmomoConfig, load_config
 
@@ -37,8 +37,8 @@ def build_multipart_body(
         f"--{boundary}\r\n"
         f'Content-Disposition: form-data; name="{safe_field}"; filename="{safe_filename}"\r\n'
         f"Content-Type: {safe_content_type}\r\n\r\n"
-    ).encode("utf-8")
-    footer_lines = f"\r\n--{boundary}--\r\n".encode("utf-8")
+    ).encode()
+    footer_lines = f"\r\n--{boundary}--\r\n".encode()
 
     body_bytes = header_lines + file_bytes + footer_lines
     return body_bytes, boundary
@@ -95,5 +95,5 @@ def compile_pdf(
             "output_path": str(out_path),
             "bytes": len(pdf_data),
         }
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         return {"ok": False, "error": str(exc)}

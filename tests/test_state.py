@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from datetime import datetime
 import json
 import os
+from datetime import datetime
 from pathlib import Path
+
 import pytest
 
 from pmomo.state import (
@@ -318,3 +319,35 @@ def test_render_status_markdown_escapes_pipes_in_title_and_worker() -> None:
         for col in task_row.replace(r"\|", "<ESCAPED_PIPE>").strip("|").split("|")
     ]
     assert len(unescaped_splits) == 6
+
+
+def test_state_tier_defaults_updates_and_backward_compatibility(tmp_project: Path) -> None:
+    """Soporta `tier` (1|2|3), retrocompatibilidad sin `tier` y actualización explícita."""
+    # Archivo legacy sin clave `tier` debe cargar con tier=1 por defecto
+    legacy_path = state_file_path(tmp_project)
+    legacy_path.parent.mkdir(parents=True, exist_ok=True)
+    legacy_path.write_text(
+        json.dumps({"schema_version": "2.0", "project": "legacy-app", "mode": "vivo"}),
+        encoding="utf-8",
+    )
+
+    loaded_legacy = init_or_load_state(tmp_project)
+    assert loaded_legacy.tier == 1
+
+    # Pasar tier=None mantiene el existente; pasar tier=3 actualiza y persiste en JSON/MD
+    unchanged = init_or_load_state(tmp_project, tier=None)
+    assert unchanged.tier == 1
+
+    updated = init_or_load_state(tmp_project, tier=3)
+    assert updated.tier == 3
+    raw = json.loads(legacy_path.read_text(encoding="utf-8"))
+    assert raw["tier"] == 3
+    md = (tmp_project / "docs" / "PROJECT_STATUS.md").read_text(encoding="utf-8")
+    assert "Nivel de Riesgo: L3" in md
+    assert get_status_summary(tmp_project)["tier"] == 3
+
+    # Creación nueva con tier=2 explícito
+    fresh_dir = tmp_project / "fresh_tier2"
+    fresh_state = init_or_load_state(fresh_dir, project_name="tier2-app", tier=2)
+    assert fresh_state.tier == 2
+    assert "Nivel de Riesgo: L2" in render_status_markdown(fresh_state)

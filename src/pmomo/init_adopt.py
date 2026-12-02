@@ -3,17 +3,17 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import shutil
 import subprocess
-from typing import Any, Literal
 import urllib.error
 import urllib.request
+from pathlib import Path
+from typing import Any, Literal
 
 from pmomo.config import PmomoConfig, load_config
 from pmomo.egm import generate_spec
 from pmomo.mapper import map_project
-from pmomo.state import init_or_load_state, save_state
+from pmomo.state import TierType, init_or_load_state, save_state
 
 InitModeType = Literal["auto", "new", "adopt"]
 
@@ -99,46 +99,46 @@ _MANIFEST_FILENAMES: frozenset[str] = frozenset(
     }
 )
 
-PMOMO_RULES_TEMPLATE = """# Reglas Operativas del Proyecto (`pmomo 2.1`)
+PMOMO_RULES_TEMPLATE = """# Reglas Operativas del Proyecto (`momo 3.0`)
 
-Este proyecto opera bajo la arquitectura agéntica **pmomo 2.1** con **Dynamic Skill Discovery**
-(las skills globales se invocan bajo demanda desde el catálogo central sin duplicar carpetas).
+Este proyecto opera bajo el **Protocolo `momo 3.0` (3 Niveles por Riesgo + `solo`)** con
+**Dynamic Skill Discovery** (una única skill `momo` bajo demanda sin duplicar carpetas).
 
-## 1. Los 3 Pilares Operativos
+## 1. Selector Binario de Riesgo (`--tier 1|2|3` / `-L 1|2|3`)
 
-1. **Elefante (Contexto, Obsidian y Diseño)**:
-   - En `E0` consulta `segundo-cerebro` (`listar_proyectos` / `ver_avances`) y resume con `momo cerebro digest`
-     antes de explorar archivos. Antes de `momo gate G5`, ejecuta `momo cerebro payload --proyecto <nombre>`
-     e invoca `guardar_bitacora`.
-   - Sintetiza contexto, arquitectura y redacta `docs/SPEC.md` antes de escribir código.
-   - Nunca programa el proyecto completo en una sola ventana de contexto.
-2. **Pez Dorado (Revisión Cero-Contexto — Protocolo EGM en 1 Ronda)**:
-   - Corre `momo review docs/SPEC.md` localmente (0 tokens) y audita `docs/SPEC.md` con **1 ronda**
-     de subagente aislado (`Model: "inherit"`). Si solo hay aclaraciones menores, corrige y sella con
-     `momo review docs/SPEC.md --seal` sin lanzar una 2ª ronda (Circuit Breaker máx 3 rondas).
-3. **Gatekeeper (Calidad, Seguridad y Certificación)**:
-   - Impone TDD estricto (`Red -> Green -> Refactor`), cero secretos o IPs privadas en código,
-     cumplimiento Ley 21.719, triaje REA y certificación `/momo-qa` (`momo qa`).
+1. ¿Toca hardware (ej. impresora), dinero o servidor en producción? -> **L3**
+2. ¿Tiene usuarios externos o datos personales reales? -> **L2**
+3. Todo lo demás -> **L1**
 
-## 2. Modos de Permanencia, Comandos y Hot Handoff
+## 2. Los 3 Niveles de Rigor + Modificador `solo`
 
-- **`/momo-init`** (`momo init`), **`/momo-vivo`** (`momo vivo`), **`/momo-solo`** (`momo solo`), **`/momo-qa`** (`momo qa`).
-- Control de flujo y memoria: `momo status`, `momo gate <G0..G5>`, `momo task <id> done --commit <sha>`,
-  `momo cerebro digest | payload`.
-- Ambos modos (`/momo-vivo` y `/momo-solo`) comparten estado único en `.agents/pmomo_state.json`
-  permitiendo cambio en caliente (*Hot Handoff*).
+- **L1 (Personal / Interno / Script)**:
+  - Spec corta de 1 página (qué hace, qué no hace, cómo se prueba) + pruebas del caso real +
+    prueba en equipo real + `/bitacora` corta en `segundo-cerebro` (Obsidian).
+  - **0 subagentes de ceremonia/revisión** (si la tarea es larga, dividir en sesiones cortas con `/bitacora`).
+- **L2 (Usuarios o Datos Reales)**:
+  - Todo L1 + chequeo determinista local de 0 tokens (`pytest` + `momo qa . --mode security`) +
+    **1 Revisión ciega independiente (Pez Dorado)** con modelo `flash`/`research` sobre el `git diff` +
+    bitácora de decisiones (`docs/DECISIONS_LOG.md` + `/bitacora`).
+- **L3 (Crítico: Hardware / Dinero / Producción)**:
+  - Todo L2 + validación contra el hardware/sistema real antes del cambio + backup y plan de
+    rollback probado + verificación puntual post-cambio (healthcheck + logs **1 sola vez**;
+    prohibido dejar agentes en bucle haciendo polling).
+- **Modificador `solo` (`momo solo` / `/momo-solo`) y `/momo-vivo`**:
+  - `/momo-solo` ejecuta de forma desatendida en rama/worktree aislado con política **YAGNI estricto**
+    trazada y **Circuit Breaker estricto de 3 intentos**; comparte `.agents/pmomo_state.json` con `/momo-vivo`
+    para *Hot Handoff* sin perder estado.
+- **Sin herramientas fijas**: no exigir Docker, Gitea, REA ni Stirling-PDF salvo que existan en el flujo del proyecto.
 
-## 3. Despacho Multi-Agente y Ahorro de Tokens
+## 3. Los 3 Pilares (`momo 3.0`)
 
-- El Director calcula el DAG de archivos (`momo dag`) para despachar **Workers paralelos** en tareas
-  disjuntas y **Workers secuenciales frescos** cuando existen dependencias.
-- **Ahorro de Tokens (`Model: "flash"` + 1 Revisor por Ola)**:
-  - Usa **`Model: "flash"`** por defecto para Workers TDD acotados (1–2 archivos) y para el Revisor de Ola;
-    reserva `Model: "inherit"` para el Director, el Pez Dorado (`E1`), tareas multi-módulo complejas o
-    reintentos tras fallo de un Worker `flash`.
-  - **Contrato No-Subagents para Workers**: cada Worker implementa su tarea con TDD y entrega su reporte.
-    Tras cada Worker el Director corre `pytest` local (0 tokens); al terminar la ola completa lanza
-    **1 único Revisor por Ola** (`Model: "flash"`) sobre `SPEC.md` y el `git diff` consolidado (`BASE_OLA..HEAD`).
+1. **Elefante (Contexto, Obsidian y Planificación)**: en inicio consulta `segundo-cerebro` y resume con
+   `momo cerebro digest`; al cierre genera payload con `momo cerebro payload --proyecto <nombre>` e
+   invoca `guardar_bitacora`.
+2. **Pez Dorado (Revisión Ciega)**: en L2/L3 audita `docs/SPEC.md` (`momo review docs/SPEC.md`) y el
+   `git diff` de forma independiente (máx 3 rondas).
+3. **Gatekeeper (Calidad y Seguridad)**: `pytest` local + `momo qa . --mode security` (o `full` en L3)
+   sin secretos ni vulnerabilidades.
 
 ## 4. Criterio Pragmático (Anti-Código Inflado)
 
@@ -185,8 +185,8 @@ def _design_template(project_name: str) -> str:
 def _readme_template(project_name: str) -> str:
     return (
         f"# {project_name}\n\n"
-        "Proyecto gestionado con arquitectura agéntica **pmomo 2.0** "
-        "(`/momo-init`, `/momo-vivo`, `/momo-solo`, `/momo-qa`).\n"
+        "Proyecto gestionado con protocolo **momo 3.0** "
+        "(`momo init --tier 1|2|3`, `/momo`, `momo solo`, `momo qa`).\n"
     )
 
 
@@ -313,10 +313,13 @@ def smart_init(
     mode: InitModeType = "auto",
     with_gitea: bool = False,
     config: PmomoConfig | None = None,
+    tier: TierType = 1,
 ) -> dict[str, Any]:
     """Inicializa un proyecto nuevo o adopta código preexistente sin sobrescribir archivos."""
     if mode not in ("auto", "new", "adopt"):
         raise ValueError(f"Modo inválido para smart_init: {mode!r}")
+    if tier not in (1, 2, 3):
+        raise ValueError(f"Nivel de riesgo inválido para smart_init: {tier!r}")
 
     root = Path(project_dir)
     root.mkdir(parents=True, exist_ok=True)
@@ -378,7 +381,7 @@ def smart_init(
     state_existed = (root / state_rel).exists()
     status_existed = (root / status_rel).exists()
 
-    state = init_or_load_state(root, project_name=name)
+    state = init_or_load_state(root, project_name=name, tier=tier)
     if not (root / status_rel).exists():
         save_state(root, state, sync_markdown=True)
 
@@ -413,6 +416,7 @@ def smart_init(
         "ok": True,
         "action": action,
         "project": name,
+        "tier": tier,
         "created_files": created_files,
         "preserved_files": preserved_files,
         "mapped": mapped,

@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import io
 import json
-from pathlib import Path
-from typing import Any
 import urllib.error
+from pathlib import Path
+from typing import Any, Self
 from unittest.mock import patch
 
 import pytest
@@ -98,6 +98,9 @@ def test_smart_init_new_project_with_dynamic_skill_discovery(tmp_project: Path) 
     assert "/momo-solo" in rules_text
     assert "YAGNI estricto" in rules_text
     assert "Cero abstracciones prematuras" in rules_text
+    assert "momo 3.0" in rules_text
+    assert "L1" in rules_text and "L2" in rules_text and "L3" in rules_text
+    assert res["tier"] == 1
     assert not (tmp_project / ".agents" / "skills").exists()
 
     expected_created = {
@@ -154,6 +157,12 @@ def test_smart_init_explicit_modes_and_validation(tmp_project: Path) -> None:
     with pytest.raises(ValueError):
         smart_init(tmp_project, mode="invalid_mode")  # type: ignore[arg-type]
 
+    proj_l2 = tmp_project / "proj_l2"
+    res_l2 = smart_init(proj_l2, project_name="app-l2", mode="new", tier=2)
+    assert res_l2["tier"] == 2
+    saved_state = json.loads((proj_l2 / ".agents" / "pmomo_state.json").read_text(encoding="utf-8"))
+    assert saved_state["tier"] == 2
+
 
 def test_smart_init_with_gitea_and_graceful_error_handling(tmp_project: Path) -> None:
     """Crea repositorio privado en Gitea vía urllib.request y captura fallos de red limpiamente."""
@@ -169,7 +178,7 @@ def test_smart_init_with_gitea_and_graceful_error_handling(tmp_project: Path) ->
     class _DummyResponse(io.BytesIO):
         status = 201
 
-        def __enter__(self) -> _DummyResponse:
+        def __enter__(self) -> Self:
             return self
 
         def __exit__(self, *args: object) -> None:

@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
 import json
 import os
-from pathlib import Path
 import tempfile
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
 ModeType = Literal["vivo", "solo"]
+TierType = Literal[1, 2, 3]
 TaskStatusType = Literal["pending", "in_progress", "done", "failed"]
 
 CANONICAL_STAGES: tuple[tuple[int, str, str], ...] = (
@@ -26,7 +27,7 @@ CANONICAL_STAGES: tuple[tuple[int, str, str], ...] = (
 
 def _utc_now_iso() -> str:
     """Genera timestamp ISO-8601 con zona horaria UTC explícita."""
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 class TaskRecord(BaseModel):
@@ -57,6 +58,7 @@ class PmomoState(BaseModel):
     schema_version: str = "2.0"
     project: str
     mode: ModeType = "vivo"
+    tier: TierType = 1
     current_stage: int = Field(default=0, ge=0, le=5)
     gates_passed: list[str] = Field(default_factory=list)
     worktree_base: str | None = None
@@ -75,18 +77,24 @@ def init_or_load_state(
     project_dir: Path | str,
     project_name: str | None = None,
     mode: ModeType = "vivo",
+    tier: TierType | None = None,
 ) -> PmomoState:
     """Carga .agents/pmomo_state.json si existe; si no, lo inicializa y sincroniza Markdown."""
     root = Path(project_dir)
     path = state_file_path(root)
     if path.is_file():
         raw = json.loads(path.read_text(encoding="utf-8"))
-        return PmomoState.model_validate(raw)
+        state = PmomoState.model_validate(raw)
+        if tier is not None:
+            state.tier = tier
+            save_state(root, state, sync_markdown=True)
+        return state
 
     resolved_name = project_name or root.resolve().name or "project"
     state = PmomoState(
         project=resolved_name,
         mode=mode,
+        tier=tier or 1,
         updated_at=_utc_now_iso(),
     )
     save_state(root, state, sync_markdown=True)
@@ -245,6 +253,7 @@ def render_status_markdown(state: PmomoState) -> str:
         "",
         f"- **Esquema**: `{state.schema_version}`",
         f"- **Modo Activo**: `{state.mode}` — {mode_badge}",
+        f"- **Nivel de Riesgo: L{state.tier}**",
         f"- **Etapa Actual**: `{state.current_stage}`",
         f"- **Gates Aprobados**: {gates_str}",
         f"- **Worktree Base**: `{state.worktree_base or 'N/A'}`",
@@ -302,6 +311,7 @@ def get_status_summary(project_dir: Path | str) -> dict[str, Any]:
             "exists": False,
             "project": root.resolve().name or "project",
             "mode": None,
+            "tier": None,
             "current_stage": None,
             "gates_passed": [],
             "tasks_done": 0,
@@ -316,6 +326,7 @@ def get_status_summary(project_dir: Path | str) -> dict[str, Any]:
         "exists": True,
         "project": state.project,
         "mode": state.mode,
+        "tier": state.tier,
         "current_stage": state.current_stage,
         "gates_passed": list(state.gates_passed),
         "tasks_done": tasks_done,

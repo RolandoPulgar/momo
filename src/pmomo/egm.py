@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -414,7 +414,7 @@ def stamp_goldfish_seal(
     if _has_valid_goldfish_seal(content):
         return
 
-    utc_now = datetime.now(timezone.utc).isoformat()
+    utc_now = datetime.now(UTC).isoformat()
     seal_block = (
         "\n<!-- GOLDFISH_SEAL_START -->\n"
         "---\n"

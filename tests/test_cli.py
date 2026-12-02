@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import types
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -453,3 +453,38 @@ def test_cli_cerebro_digest_and_payload(
     saved = json.loads(payload_file.read_text(encoding="utf-8"))
     assert saved["proyecto"] == "servidores"
     assert saved["tema"] == "Demo"
+
+
+def test_cli_tier_flag_and_version_3_0_0(
+    tmp_project: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Valida `--tier`/`-L` en `init`, `vivo`, `solo`, `status` y versión `3.0.0`."""
+    rc_ver = main(["--version"])
+    assert rc_ver == 0
+    assert "3.0.0" in capsys.readouterr().out
+
+    # `init --tier 2` crea el estado con tier=2
+    rc_init = main(["init", str(tmp_project), "--mode", "new", "--tier", "2"])
+    out_init = capsys.readouterr().out
+    assert rc_init == 0
+    assert "L2" in out_init
+    st = json.loads((tmp_project / ".agents" / "pmomo_state.json").read_text(encoding="utf-8"))
+    assert st["tier"] == 2
+
+    # `status` muestra `Nivel: L2`
+    rc_status = main(["status", str(tmp_project)])
+    out_status = capsys.readouterr().out
+    assert rc_status == 0
+    assert "Nivel: L2" in out_status
+
+    # `vivo -L 3` y `solo -L 1` actualizan el nivel en el estado
+    assert main(["vivo", str(tmp_project), "-L", "3"]) == 0
+    out_vivo = capsys.readouterr().out
+    assert "Nivel: L3" in out_vivo
+    assert json.loads((tmp_project / ".agents" / "pmomo_state.json").read_text("utf-8"))["tier"] == 3
+
+    assert main(["solo", str(tmp_project), "--tier", "1"]) == 0
+    out_solo = capsys.readouterr().out
+    assert "Nivel: L1" in out_solo
+    assert json.loads((tmp_project / ".agents" / "pmomo_state.json").read_text("utf-8"))["tier"] == 1

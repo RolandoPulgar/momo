@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import importlib.util
+import urllib.error
 from pathlib import Path
 from typing import Any
-import urllib.error
 from urllib.request import Request, urlopen
 
 from pmomo.config import PmomoConfig, load_config
@@ -48,7 +48,7 @@ def check_http_service(
             "detail": str(exc.reason),
             "url": url,
         }
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         return {
             "name": name,
             "kind": "http",

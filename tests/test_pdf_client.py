@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import inspect
-from pathlib import Path
-from typing import Any
 import urllib.error
+from pathlib import Path
+from typing import Any, Self
+
 import pytest
 
 import pmomo.pdf_client as pdf_client_mod
@@ -21,10 +22,10 @@ class _DummyPDFResponse:
     def read(self) -> bytes:
         return self._payload
 
-    def __enter__(self) -> "_DummyPDFResponse":
+    def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> bool:
+    def __exit__(self, exc_type: object, exc: object, tb: object) -> bool:
         return False
 
 
@@ -40,14 +41,14 @@ def test_build_multipart_body_constructs_valid_rfc7578_payload() -> None:
     assert isinstance(body, bytes)
     assert isinstance(boundary, str)
     assert len(boundary) >= 16
-    assert body.startswith(f"--{boundary}\r\n".encode("utf-8"))
+    assert body.startswith(f"--{boundary}\r\n".encode())
     assert (
         b'Content-Disposition: form-data; name="fileInput"; filename="documento.md"\r\n'
         in body
     )
     assert b"Content-Type: text/markdown\r\n\r\n" in body
     assert raw in body
-    assert body.endswith(f"\r\n--{boundary}--\r\n".encode("utf-8"))
+    assert body.endswith(f"\r\n--{boundary}--\r\n".encode())
 
 
 def test_compile_pdf_missing_input_returns_error(tmp_project: Path) -> None:

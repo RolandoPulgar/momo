@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pmomo"
-version = "2.1.0"
-description = "pmomo 2.0 — Arquitectura Agéntica Multi-Agente (momo-init, momo-vivo, momo-solo, momo-qa) & Protocolo EGM"
+version = "3.0.0"
+description = "momo 3.0 — Protocolo Agéntico por Nivel de Riesgo (L1, L2, L3 + solo) & Memoria Obsidian"
 readme = "README.md"
 requires-python = ">=3.12"
 license = {text = "MIT"}

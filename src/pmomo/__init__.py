@@ -1,3 +1,3 @@
-"""pmomo 2.0 — Framework de Orquestación Multi-Agente y Protocolo EGM."""
+"""momo 3.0 — Protocolo Agéntico por Nivel de Riesgo (L1, L2, L3 + solo) & Memoria Obsidian."""
 
-__version__ = "2.1.0"
+__version__ = "3.0.0"

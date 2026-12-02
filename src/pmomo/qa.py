@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from collections import Counter
-from datetime import UTC, datetime
 import html
 import math
-from pathlib import Path
 import random
 import re
+from collections import Counter
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, Literal
 
 IGNORED_DIRS: frozenset[str] = frozenset(
@@ -295,9 +295,7 @@ def _is_comment_or_regex_definition(
         return True
     if _is_regex_definition_start(stripped):
         return True
-    if in_regex_block and stripped.startswith(('r"', "r'", '(r"', "(r'")):
-        return True
-    return False
+    return bool(in_regex_block and stripped.startswith(('r"', "r'", '(r"', "(r'")))
 
 
 def _iter_project_files(target: Path) -> list[Path]:
@@ -324,8 +322,7 @@ def _iter_project_files(target: Path) -> list[Path]:
                     dirs_to_visit.append(entry)
             elif entry.is_file():
                 collected.append(entry)
-        for d in reversed(dirs_to_visit):
-            stack.append(d)
+        stack.extend(reversed(dirs_to_visit))
     return collected
 
 

@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Any
 import urllib.error
+from pathlib import Path
+from typing import Any, Self
+
 import pytest
 
 from pmomo.config import PmomoConfig, ServicesConfig
@@ -19,10 +20,10 @@ class _DummyHTTPResponse:
     def read(self) -> bytes:
         return self._body
 
-    def __enter__(self) -> "_DummyHTTPResponse":
+    def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> bool:
+    def __exit__(self, exc_type: object, exc: object, tb: object) -> bool:
         return False
 
 

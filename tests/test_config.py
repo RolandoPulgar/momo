@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+
 import pytest
 
 from pmomo.config import (
@@ -277,6 +278,7 @@ def test_doctor_output_is_ascii_safe_for_windows_codepages(
 ) -> None:
     """Regresión #9: `doctor.py` usa `-` ASCII en lugar de `—` para consolas cp1252/cp437."""
     import urllib.error
+
     from pmomo.doctor import run_doctor
 
     def offline_urlopen(req: object, timeout: float = 2.0) -> object:

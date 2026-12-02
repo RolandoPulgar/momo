@@ -1,24 +1,29 @@
-"""CLI unificado pmomo 2.0: comandos momo-* (init, vivo, solo, qa) y utilidades EGM/DAG."""
+"""CLI unificado momo 3.0: protocolo por nivel de riesgo (L1/L2/L3 + solo) y utilidades."""
 
 from __future__ import annotations
 
 import argparse
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
 from typing import Any, Literal
 
 from pmomo import __version__, cerebro, config, dag, doctor, egm, pdf_client, qa, state
 
 QaMode = Literal["lite", "security", "preflight", "full"]
 
-MOMO_BANNER = f"""momo 2.0 (pmomo {__version__}) — Arquitectura Agéntica Multi-Agente
+MOMO_BANNER = f"""momo 3.0 (pmomo {__version__}) — Protocolo Agéntico por Nivel de Riesgo
 ========================================================================
+Niveles de Riesgo (--tier 1|2|3 o -L 1|2|3):
+  L1  Personal / Interno    Spec 1p + pruebas reales + /bitacora (0 subagentes)
+  L2  Usuarios / Datos      L1 + pytest + momo qa security + 1 Pez Dorado diff
+  L3  Crítico (HW/Prod/$)   L2 + validación real + rollback + healthcheck 1x
+
 Flujo Principal (4 Comandos Maestros):
-  momo init [path]          Inicializa desde cero o adopta código existente (/momo-init)
-  momo vivo [path]          Modo presencial paso a paso con Hard Gates (/momo-vivo)
-  momo solo [path]          Modo autónomo desatendido con olas DAG (/momo-solo)
-  momo qa   [path]          Certificación seguridad + Ley 21.719 + Preflight (/momo-qa)
+  momo init [path] [-L 1|2|3]  Inicializa o adopta código existente
+  momo vivo [path] [-L 1|2|3]  Modo presencial paso a paso con Hard Gates
+  momo solo [path] [-L 1|2|3]  Modo autónomo desatendido (worktree + YAGNI)
+  momo qa   [path]             Certificación seguridad + Ley 21.719 + Preflight
 
 Herramientas de Soporte y Diagnóstico:
   momo spec [name]          Genera plantilla docs/SPEC.md (Protocolo EGM)
@@ -26,7 +31,7 @@ Herramientas de Soporte y Diagnóstico:
   momo dag <plan_file>      Planifica olas paralelas sin colisión de archivos
   momo gate <gate_id>       Marca un Hard Gate (G0..G5) y avanza etapa en el estado
   momo task <id> <status>   Actualiza estado/worker/commit de una tarea del plan
-  momo status [path]        Muestra estado unificado (vivo/solo, etapa, gates, tareas)
+  momo status [path]        Muestra estado unificado (modo, nivel L1-L3, etapa, gates)
   momo doctor [path]        Diagnostica binarios, librerías PDF y servicios HTTP
   momo map [path]           Mapea arquitectura y módulos del repositorio
   momo graph [path]         Construye grafo de conocimiento del proyecto
@@ -134,19 +139,25 @@ def _cmd_init(args: argparse.Namespace) -> int:
 
     effective_mode = "adopt" if args.command == "adopt" else args.mode
     target_dir = Path(args.path)
-    res = smart_init(
-        project_dir=target_dir,
-        project_name=args.name,
-        mode=effective_mode,
-        with_gitea=args.gitea,
-    )
+    tier_arg = getattr(args, "tier", None)
+    init_kwargs: dict[str, Any] = {
+        "project_dir": target_dir,
+        "project_name": args.name,
+        "mode": effective_mode,
+        "with_gitea": args.gitea,
+    }
+    if tier_arg is not None:
+        init_kwargs["tier"] = tier_arg
+    res = smart_init(**init_kwargs)
 
     resolved_mode = effective_mode
     project_label = args.name or target_dir.resolve().name
+    resolved_tier = tier_arg or 1
     ok = True
     if isinstance(res, dict):
         resolved_mode = str(res.get("mode") or res.get("detected_mode") or effective_mode)
         project_label = str(res.get("project") or project_label)
+        resolved_tier = int(res.get("tier") or resolved_tier)
         ok = bool(res.get("ok", True))
 
     action_desc = (
@@ -154,7 +165,7 @@ def _cmd_init(args: argparse.Namespace) -> int:
         if resolved_mode == "adopt"
         else "Proyecto inicializado desde cero (modo new)"
     )
-    print(f"[momo-init] Proyecto: {project_label}")
+    print(f"[momo-init] Proyecto: {project_label} | Nivel: L{resolved_tier}")
     print(f"[momo-init] Resultado: {action_desc}")
     if args.gitea:
         print("[momo-init] Integración Gitea solicitada: activa")
@@ -164,20 +175,21 @@ def _cmd_init(args: argparse.Namespace) -> int:
 def _cmd_vivo(args: argparse.Namespace) -> int:
     """Activa Modo Presencial (`vivo`) con Hot Handoff automático desde `solo`."""
     root = Path(args.path)
+    tier_arg = getattr(args, "tier", None)
     handoff_executed = False
     if state.state_file_path(root).is_file():
-        st = state.init_or_load_state(root, mode="vivo")
+        st = state.init_or_load_state(root, mode="vivo", tier=tier_arg)
         if st.mode == "solo":
             st = state.switch_mode(root, "vivo", reason="cli_vivo")
             handoff_executed = True
     else:
-        st = state.init_or_load_state(root, mode="vivo")
+        st = state.init_or_load_state(root, mode="vivo", tier=tier_arg)
 
     spec_path = root / "docs" / "SPEC.md"
     spec_res = egm.lint_spec(spec_path)
     pending_gate = _pending_gate_label(st)
 
-    print(f"[momo-vivo] Proyecto: {st.project} | Modo activo: {st.mode}")
+    print(f"[momo-vivo] Proyecto: {st.project} | Modo activo: {st.mode} | Nivel: L{st.tier}")
     if handoff_executed:
         print("[momo-vivo] Hot Handoff ejecutado: solo -> vivo (progreso preservado)")
     print(f"[momo-vivo] Etapa actual: E{st.current_stage} | Gate pendiente: {pending_gate}")
@@ -205,14 +217,15 @@ def _cmd_vivo(args: argparse.Namespace) -> int:
 def _cmd_solo(args: argparse.Namespace) -> int:
     """Activa Modo Autónomo (`solo`), ejecuta Hot Handoff y genera briefs por ola."""
     root = Path(args.path)
+    tier_arg = getattr(args, "tier", None)
     handoff_executed = False
     if state.state_file_path(root).is_file():
-        st = state.init_or_load_state(root, mode="solo")
+        st = state.init_or_load_state(root, mode="solo", tier=tier_arg)
         if st.mode == "vivo":
             st = state.switch_mode(root, "solo", reason="cli_solo")
             handoff_executed = True
     else:
-        st = state.init_or_load_state(root, mode="solo")
+        st = state.init_or_load_state(root, mode="solo", tier=tier_arg)
 
     waves: list[list[dag.TaskSpec]] = []
     briefs_written: list[Path] = []
@@ -239,7 +252,7 @@ def _cmd_solo(args: argparse.Namespace) -> int:
     print("========================================================================")
     if handoff_executed:
         print("Transición: Hot Handoff vivo -> solo completado sin pérdida de estado.")
-    print(f"Modo activo : {st.mode}")
+    print(f"Modo activo : {st.mode} | Nivel: L{st.tier}")
     print(f"Etapa actual: E{st.current_stage} | Gates aprobados: {st.gates_passed or ['Ninguno']}")
     if waves:
         print(f"Olas DAG    : {len(waves)} ola(s) | Briefs generados: {len(briefs_written)}")
@@ -357,6 +370,7 @@ def _cmd_status(args: argparse.Namespace) -> int:
     gates_str = ", ".join(summary["gates_passed"]) if summary["gates_passed"] else "Ninguno"
     print(f"[momo-status] Proyecto     : {summary['project']}")
     print(f"[momo-status] Modo activo  : {summary['mode']}")
+    print(f"[momo-status] Nivel: L{summary.get('tier', 1)}")
     print(f"[momo-status] Etapa actual : E{summary['current_stage']}")
     print(f"[momo-status] Gates pasados: {gates_str}")
     print(
@@ -464,8 +478,20 @@ def _cmd_cerebro(args: argparse.Namespace) -> int:
     return 0
 
 
+def _add_tier_argument(subparser: argparse.ArgumentParser) -> None:
+    """Agrega la opción compartida `--tier` / `-L` (1, 2 o 3)."""
+    subparser.add_argument(
+        "-L",
+        "--tier",
+        type=int,
+        choices=[1, 2, 3],
+        default=None,
+        help="Nivel de riesgo (1=Personal, 2=Usuarios/Datos, 3=Crítico)",
+    )
+
+
 def _build_parser() -> argparse.ArgumentParser:
-    """Construye el parser declarativo de argumentos para `pmomo 2.0`."""
+    """Construye el parser declarativo de argumentos para `momo 3.0`."""
     parser = argparse.ArgumentParser(
         prog="momo",
         description=MOMO_BANNER,
@@ -491,12 +517,14 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p_init.add_argument("--name", default=None, help="Nombre explícito del proyecto")
     p_init.add_argument("--gitea", action="store_true", help="Configurar remoto Gitea")
+    _add_tier_argument(p_init)
     p_init.set_defaults(handler=_cmd_init)
 
     p_adopt = sub.add_parser("adopt", help="Alias de `pmomo init --mode adopt`")
     p_adopt.add_argument("path", nargs="?", default=".", help="Directorio del proyecto")
     p_adopt.add_argument("--name", default=None, help="Nombre explícito del proyecto")
     p_adopt.add_argument("--gitea", action="store_true", help="Configurar remoto Gitea")
+    _add_tier_argument(p_adopt)
     p_adopt.set_defaults(handler=_cmd_init)
 
     # 2. vivo & orchestrator
@@ -507,12 +535,14 @@ def _build_parser() -> argparse.ArgumentParser:
         p_vivo = sub.add_parser(cmd_name, help=help_txt)
         p_vivo.add_argument("path", nargs="?", default=".", help="Directorio del proyecto")
         p_vivo.add_argument("--plan", default=None, help="Ruta opcional a archivo de plan")
+        _add_tier_argument(p_vivo)
         p_vivo.set_defaults(handler=_cmd_vivo)
 
     # 3. solo
     p_solo = sub.add_parser("solo", help="Modo desatendido autónomo con olas DAG")
     p_solo.add_argument("path", nargs="?", default=".", help="Directorio del proyecto")
     p_solo.add_argument("--plan", default=None, help="Ruta opcional a archivo de plan")
+    _add_tier_argument(p_solo)
     p_solo.set_defaults(handler=_cmd_solo)
 
     # 4. qa & aliases legacy (audit, preflight)

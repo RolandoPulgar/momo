@@ -1,6 +1,7 @@
 """Fixtures compartidos para la suite de tests de pmomo 2.0."""
 
 from pathlib import Path
+
 import pytest
 
 

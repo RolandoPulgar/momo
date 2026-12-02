@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import subprocess
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -20,36 +20,32 @@ from pmomo.state import TaskRecord, init_or_load_state, save_state
 
 def test_parse_obsidian_digest_extracts_open_pendientes_decisions_and_commits() -> None:
     """Extrae notas, pendientes abiertos, decisiones, commits y archivos sin duplicar."""
-    sample_md = "\n".join(
-        [
-            "===== 01-proyectos/demo/2026-11-25.md =====",
-            "## Decisiones",
-            "- Usar SQLite local — cero dependencias externas",
-            "- Validar payloads con Pydantic v2",
-            "## Pendientes",
-            "- [x] Inicializar repositorio base",
-            "- [ ] Implementar parser Obsidian",
-            "- [ ] Configurar CI en Gitea",
-            "## Commits y archivos",
-            "- abc1111 feat: bootstrap project",
-            "- Archivo: src/pmomo/state.py",
-            "- Archivo: src/pmomo/cli.py",
-            "",
-            "===== 01-proyectos/demo/2026-11-26.md =====",
-            "## Decisiones",
-            "- Usar SQLite local — cero dependencias externas",
-            "- Limitar digest a 15 lineas para E0",
-            "## Pendientes",
-            "- [ ] Implementar parser Obsidian",
-            "- [ ] Agregar pruebas de sanitizacion",
-            "- (ninguno)",
-            "## Commits y archivos",
-            "- abc1111 feat: bootstrap project",
-            "- def2222 feat: add cerebro parser",
-            "- Archivo: src/pmomo/cerebro.py",
-            "- Archivo: src/pmomo/state.py",
-        ]
-    )
+    sample_md = """===== 01-proyectos/demo/2026-11-25.md =====
+## Decisiones
+- Usar SQLite local — cero dependencias externas
+- Validar payloads con Pydantic v2
+## Pendientes
+- [x] Inicializar repositorio base
+- [ ] Implementar parser Obsidian
+- [ ] Configurar CI en Gitea
+## Commits y archivos
+- abc1111 feat: bootstrap project
+- Archivo: src/pmomo/state.py
+- Archivo: src/pmomo/cli.py
+
+===== 01-proyectos/demo/2026-11-26.md =====
+## Decisiones
+- Usar SQLite local — cero dependencias externas
+- Limitar digest a 15 lineas para E0
+## Pendientes
+- [ ] Implementar parser Obsidian
+- [ ] Agregar pruebas de sanitizacion
+- (ninguno)
+## Commits y archivos
+- abc1111 feat: bootstrap project
+- def2222 feat: add cerebro parser
+- Archivo: src/pmomo/cerebro.py
+- Archivo: src/pmomo/state.py"""
 
     digest = parse_obsidian_digest(
         sample_md,
@@ -164,16 +160,12 @@ def test_build_bitacora_payload_reads_state_decisions_log_and_sanitizes_git_remo
     docs_dir = tmp_path / "docs"
     docs_dir.mkdir(parents=True, exist_ok=True)
     (docs_dir / "DECISIONS_LOG.md").write_text(
-        "\n".join(
-            [
-                "# Decisions Log",
-                "",
-                "| Timestamp | Contexto | Decisión YAGNI | Alternativa |",
-                "|---|---|---|---|",
-                "| 2026-11-27T10:00Z | E0 | Usar Pydantic v2 | Dataclasses |",
-                "| 2026-11-27T11:00Z | E2 | Cero dependencias externas | LangChain |",
-            ]
-        ),
+        """# Decisions Log
+
+| Timestamp | Contexto | Decisión YAGNI | Alternativa |
+|---|---|---|---|
+| 2026-11-27T10:00Z | E0 | Usar Pydantic v2 | Dataclasses |
+| 2026-11-27T11:00Z | E2 | Cero dependencias externas | LangChain |""",
         encoding="utf-8",
     )
 

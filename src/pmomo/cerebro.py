@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 import json
-from pathlib import Path
 import re
 import subprocess
+from collections.abc import Iterable
+from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlsplit, urlunsplit
 
@@ -96,15 +96,14 @@ def parse_obsidian_digest(
                 item = stripped[2:].strip()
                 if item.lower() not in _EMPTY_MARKERS:
                     decisiones.append(item)
-        elif section == "commits y archivos":
-            if stripped.startswith("- "):
-                item = stripped[2:].strip()
-                if item.lower().startswith("archivo:"):
-                    file_path = item[8:].strip()
-                    if file_path and file_path.lower() not in _EMPTY_MARKERS:
-                        archivos.append(file_path)
-                elif item.lower() not in _EMPTY_MARKERS:
-                    commits.append(item)
+        elif section == "commits y archivos" and stripped.startswith("- "):
+            item = stripped[2:].strip()
+            if item.lower().startswith("archivo:"):
+                file_path = item[8:].strip()
+                if file_path and file_path.lower() not in _EMPTY_MARKERS:
+                    archivos.append(file_path)
+            elif item.lower() not in _EMPTY_MARKERS:
+                commits.append(item)
 
     if notes_count == 0 and saw_known_section:
         notes_count = 1
